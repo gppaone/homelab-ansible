@@ -1,0 +1,26 @@
+---
+# status-report.yml - read-only health summary for every host in the inventory.
+# Nothing here changes a machine.
+- name: Homelab status report
+  hosts: homelab
+  gather_facts: true
+
+  tasks:
+    - name: Check for pending apt updates
+      ansible.builtin.command: apt list --upgradable
+      register: apt_upgradable
+      changed_when: false
+      check_mode: false
+
+    - name: Find the root filesystem
+      ansible.builtin.set_fact:
+        root_fs: "{{ ansible_facts['mounts'] | selectattr('mount', 'equalto', '/') | first }}"
+
+    - name: Show status summary
+      ansible.builtin.debug:
+        msg:
+          - "OS: {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}"
+          - "Uptime: {{ (ansible_facts['uptime_seconds'] / 86400) | round(1) }} days"
+          - "Memory used: {{ ansible_facts['memory_mb']['nocache']['used'] }} MB of {{ ansible_facts['memory_mb']['real']['total'] }} MB"
+          - "Root disk used: {{ ((root_fs['size_total'] - root_fs['size_available']) / root_fs['size_total'] * 100) | round(1) }}%"
+          - "Pending apt updates: {{ [apt_upgradable.stdout_lines | length - 1, 0] | max }}"
