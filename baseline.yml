@@ -1,0 +1,69 @@
+---
+# baseline.yml - practice playbook. Targets ONLY the sandbox group.
+# Always try it first with:  ansible-playbook -i inventory.ini baseline.yml --check --diff
+- name: Baseline setup for the sandbox
+  hosts: sandbox
+  gather_facts: true
+
+  vars:
+    admin_user: ansible-admin
+    admin_pubkey: "{{ lookup('ansible.builtin.file', '~/.ssh/id_ed25519.pub') }}"
+    sandbox_timezone: America/New_York
+    base_packages:
+      - htop
+      - curl
+      - vim
+      - nginx
+
+  tasks:
+    - name: Update the apt cache (skip if refreshed in the last hour)
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install base packages
+      ansible.builtin.apt:
+        name: "{{ base_packages }}"
+        state: present
+
+    - name: Set the timezone
+      community.general.timezone:
+        name: "{{ sandbox_timezone }}"
+
+    - name: Create the admin user
+      ansible.builtin.user:
+        name: "{{ admin_user }}"
+        shell: /bin/bash
+        create_home: true
+
+    - name: Authorize your SSH key for the admin user
+      ansible.posix.authorized_key:
+        user: "{{ admin_user }}"
+        key: "{{ admin_pubkey }}"
+
+    - name: Install the nginx hardening snippet
+      ansible.builtin.copy:
+        dest: /etc/nginx/conf.d/hardening.conf
+        content: |
+          # Managed by Ansible
+          server_tokens off;
+        mode: "0644"
+      notify: Reload nginx
+
+    - name: Install the sandbox home page
+      ansible.builtin.template:
+        src: templates/index.html.j2
+        dest: /var/www/html/index.html
+        mode: "0644"
+
+    - name: Make sure nginx is enabled and running
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Reload nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded

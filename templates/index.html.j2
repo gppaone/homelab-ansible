@@ -1,0 +1,13 @@
+<!doctype html>
+<html>
+<head><title>{{ inventory_hostname }}</title></head>
+<body>
+  <h1>{{ inventory_hostname }}</h1>
+  <p>Configured by Ansible.</p>
+  <ul>
+    <li>OS: {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }}</li>
+    <li>IP: {{ ansible_facts['default_ipv4']['address'] }}</li>
+    <li>Timezone: {{ sandbox_timezone }}</li>
+  </ul>
+</body>
+</html>
